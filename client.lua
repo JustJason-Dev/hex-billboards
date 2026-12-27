@@ -26,7 +26,17 @@ local function V(t) return vector3(t.x,t.y,t.z) end
 local function plain(v) return {x=v.x,y=v.y,z=v.z} end
 local function dot(a,b) return a.x*b.x+a.y*b.y+a.z*b.z end
 local function cross(a,b) return vector3(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x) end
+local function distanceToBoard(pos,g)
+ local delta=pos-g.a
+ local x=math.max(0,math.min(1,dot(delta,g.u)/g.u2))
+ local y=math.max(0,math.min(1,dot(delta,g.v)/g.v2))
+ return #(delta-g.u*x-g.v*y)
+end
 local function unit(v) if #v<0.0001 then return vector3(0,0,1) end return v/#v end
+local function rotate(vec,axis,angle)
+ local c,s=math.cos(angle),math.sin(angle)
+ return vec*c+cross(axis,vec)*s+axis*(dot(axis,vec)*(1-c))
+end
 local function tri(t,a,b,c,ua,va,ub,vb,uc,vc)
  DrawSpritePoly(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z,255,255,255,255,t.name,'media',ua,va,1.0,ub,vb,1.0,uc,vc,1.0)
 end
@@ -101,11 +111,14 @@ RegisterNUICallback('place',function(data,cb)
  managing=false; managerList=false; editing=true; SetNuiFocus(false,false); cb({ok=true})
  CreateThread(function()
  Wait(250)
- local t=make(url); previewTexture=t; local stage=1; local distance=10.; local snap=true; local guides=true; local a,b,reference,normal,u,v; local offset=0.; local roll=0.; local active=2
+ local t=make(url); previewTexture=t; local stage=1; local distance=10.; local snap=true; local guides=true; local a,b,reference,normal,u,v; local offset=0.; local roll=0.; local active=2; local finalOrigin,finalU,finalV
  while editing do
   Wait(0)
   for _,key in ipairs({38,177,14,15,172,173,174,175,44,20,47,10,11}) do DisableControlAction(0,key,true) end
-  local function pressed(k) return IsDisabledControlJustPressed(0,k) end
+  if stage==3 then
+   for _,key in ipairs({30,31,32,33,34,35,44,45}) do DisableControlAction(0,key,true) end
+  end
+  local function pressed(k) return IsDisabledControlJustPressed(0,k) or IsControlJustPressed(0,k) end
   if pressed(14) then distance=math.max(0.5,distance-0.5) end; if pressed(15) then distance=math.min(80.,distance+0.5) end
   if pressed(47) then snap=not snap end; if pressed(20) then guides=not guides end
   local p,n
@@ -120,11 +133,13 @@ RegisterNUICallback('place',function(data,cb)
    if IsDisabledControlPressed(0,174) then roll=roll-step end; if IsDisabledControlPressed(0,175) then roll=roll+step end
    if IsDisabledControlPressed(0,172) then offset=offset+step end; if IsDisabledControlPressed(0,173) then offset=offset-step end
    end
-   if stage==3 and pressed(44) then active=active==2 and 1 or 2; stage=4 end
+
    if stage==2 then b=p end
    if stage==4 then if active==1 then a=p else b=p end end
-   u,v,normal=rectangle(a,b,reference,roll)
-   local valid=u and dot(u, u)>0 and (math.abs(roll)>0.0001 or b.z<a.z) and #u>=0.05 and #v>=0.05 and #u<=Config.MaxSize and #v<=Config.MaxSize
+   if stage==3 then u,v=finalU,finalV; normal=unit(cross(u,v))
+   else u,v,normal=rectangle(a,b,reference,roll) end
+   local valid=u and v and #u>=0.05 and #v>=0.05
+   local invalidReason = not u and "Move the second corner sideways to give the billboard width" or (u and (#u<0.05 or #v<0.05)) and "Billboard width and height must be at least 0.05m" or nil
    if stage==3 and valid then
     local speed=IsControlPressed(0,21) and Config.PrecisionMoveSpeed or Config.MoveSpeed
     local amount=speed*math.min(GetFrameTime(),0.05)
@@ -138,17 +153,41 @@ RegisterNUICallback('place',function(data,cb)
     if IsDisabledControlPressed(0,173) then movement=movement-north end
     if IsDisabledControlPressed(0,10) then movement=movement+up end
     if IsDisabledControlPressed(0,11) then movement=movement-up end
-    if #movement>0 then movement=unit(movement)*amount; a=a+movement; b=b+movement end
+    if #movement>0 then finalOrigin=finalOrigin+unit(movement)*amount end
+    local angular=math.rad(IsControlPressed(0,21) and Config.PrecisionRotateSpeed or Config.RotateSpeed)*math.min(GetFrameTime(),0.05)
+    local function held(k) return IsDisabledControlPressed(0,k) and 1 or 0 end
+    local yaw=(held(34)-held(35))*angular
+    local pitch=(held(32)-held(33))*angular
+    local spin=(held(45)-held(44))*angular
+    if yaw~=0 or pitch~=0 or spin~=0 then
+     local center=finalOrigin+(u+v)*0.5
+     local width,height=#u,#v
+     u,v=rotate(u,up,yaw),rotate(v,up,yaw)
+     v=rotate(v,unit(u),pitch)
+     local axis=unit(cross(u,v))
+     u,v=rotate(u,axis,spin),rotate(v,axis,spin)
+     u=unit(u)*width; v=unit(v-u*(dot(v,u)/dot(u,u)))*height
+     finalU,finalV=u,v
+     finalOrigin=center-(u+v)*0.5
+    end
    end
-   local origin=a+(normal or reference)*offset
+   local origin=stage==3 and finalOrigin or a+(normal or reference)*offset
    if u then draw(t,origin,u,v) end
    if guides then
-    orb(origin); orb(b+(normal or reference)*offset)
+    orb(origin); orb(stage==3 and origin+u+v or b+(normal or reference)*offset)
     if u then local corners={origin,origin+u,origin+u+v,origin+v,origin}; for i=1,4 do local x,y=corners[i],corners[i+1]; DrawLine(x.x,x.y,x.z,y.x,y.y,y.z,220,150,255,220) end end
    end
-   text(('~p~HEX BILLBOARDS~s~ | %.2fm x %.2fm | %s'):format(u and #u or 0,v and #v or 0,stage==2 and 'E: lock bottom-right' or stage==4 and 'E: lock adjusted corner' or 'E: save | Q: adjust corner'),0.86)
-   text(stage==3 and 'Arrows: N/S/E/W | PgUp/PgDn: raise/lower | Shift: precise | Z: guides | Backspace: back' or 'Arrows: roll/depth | Shift: fine | Z: guides | G: snap '..(snap and 'ON' or 'OFF')..' | Backspace: back',0.89)
-   if pressed(38) then if not valid then msg('Place bottom-right below top-left; sides must be 0.05m to '..Config.MaxSize..'m') elseif stage==2 or stage==4 then stage=3 else TriggerServerEvent('hex-billboards:save',{a=plain(origin),u=plain(u),v=plain(v),url=url,name=name,distance=renderDistance}); editing=false end end
+   text(('~p~HEX BILLBOARDS~s~ | %.2fm x %.2fm | %s'):format(u and #u or 0,v and #v or 0,stage==2 and 'E: lock bottom-right' or stage==4 and 'E: lock adjusted corner' or 'E: save'),0.86)
+   text(stage==3 and 'Arrows: N/S/E/W | PgUp/PgDn: raise/lower | A/D: yaw | W/S: pitch | Q/R: roll' or 'Arrows: roll/depth | Shift: fine | Z: guides | G: snap '..(snap and 'ON' or 'OFF')..' | Backspace: back',0.89)
+   if stage==3 then text('Shift: precise | Z: guides | Backspace: edit corners',0.915) end
+   if pressed(38) then if not valid then msg(invalidReason or 'Invalid billboard corners') elseif stage==2 or stage==4 then
+    if math.abs(roll)<=0.0001 and b.z>a.z then
+     local az,bz=a.z,b.z; a=vector3(a.x,a.y,bz); b=vector3(b.x,b.y,az)
+    end
+    finalU,finalV,normal=rectangle(a,b,reference,roll)
+    finalOrigin=a+(normal or reference)*offset
+    stage=3
+   else TriggerServerEvent('hex-billboards:save',{a=plain(origin),u=plain(u),v=plain(v),url=url,name=name,distance=renderDistance}); editing=false end end
    if pressed(177) then if stage==2 then stage=1; offset=0.; roll=0. else stage=2 end end
   end
  end
@@ -169,7 +208,7 @@ RegisterNetEvent('hex-billboards:sync',function(data)
  boards=data or {}; geometry={}
  for id,b in pairs(boards) do
   local a,u,v=V(b.a),V(b.u),V(b.v)
-  geometry[id]={a=a,u=u,v=v,center=a+(u+v)*0.5,normal=unit(cross(u,v)),range=b.distance or Config.Distance,url=b.url}
+  geometry[id]={a=a,u=u,v=v,center=a+(u+v)*0.5,u2=dot(u,u),v2=dot(v,v),normal=unit(cross(u,v)),range=b.distance or Config.Distance,url=b.url}
  end
  for id,t in pairs(textures) do if not geometry[id] or geometry[id].url~=t.url then release(id) end end
  wake()
@@ -185,7 +224,7 @@ CreateThread(function()
     dirty=false; lastPos=pos; lastScan=now
     local near={}
     for id,g in pairs(geometry) do
-     local dist=#(pos-g.center)
+     local dist=distanceToBoard(pos,g)
      if dist<g.range then near[#near+1]={id=id,dist=dist} end
     end
     if #near>Config.MaxActive then table.sort(near,function(a,b) return a.dist<b.dist end) end
@@ -205,7 +244,7 @@ CreateThread(function()
     local pos=GetEntityCoords(PlayerPedId()); local cam=GetGameplayCamCoord()
     for id,t in pairs(textures) do
      local g=geometry[id]
-     if g and t.ready and #(pos-g.center)<g.range then draw(t,g.a,g.u,g.v,cam,g) end
+     if g and t.ready and distanceToBoard(pos,g)<g.range then draw(t,g.a,g.u,g.v,cam,g) end
     end
    end
    if now<untilTime then text(notice,0.92) end

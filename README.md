@@ -12,7 +12,7 @@ Hex-Billboards lets administrators place custom-sized media directly in the worl
 
 - Freeform two-corner placement with live image and GIF previews.
 - Automatic surface snapping, optional floating placement and upright orientation by default.
-- Manual roll and precision positioning across all three world axes.
+- Manual yaw, pitch, roll and precision positioning across all three world axes.
 - Named billboards with individual rendering distances.
 - Admin management interface with live player distances, nearest-first sorting and confirmed deletion.
 - Server-side ACE permission checks for all management commands.
@@ -74,7 +74,10 @@ All four commands require `hexbillboards.admin` by default.
 | Left / Right | Move west / east (world X) |
 | Up / Down | Move north / south (world Y) |
 | Page Up / Page Down | Raise / lower (world Z) |
-| Shift + movement | Precision movement |
+| A / D | Rotate left / right (yaw) |
+| W / S | Tilt forward / backward (pitch) |
+| Q / R | Roll clockwise / counterclockwise |
+| Shift + adjustment | Precision movement or rotation |
 | Q / Backspace | Return to corner adjustment |
 | E | Save billboard |
 
@@ -93,13 +96,15 @@ Edit `config.lua` to customize the resource.
 | `Permission` | `hexbillboards.admin` | Required ACE permission |
 | `Distance` | 100 m | Default viewing distance |
 | `MinDistance` / `MaxDistance` | 5 / 500 m | Allowed viewing range |
-| `MaxSize` | 30 m | Maximum side length |
+| Billboard dimensions | No configured maximum | Minimum side length: 0.05 m |
 | `MaxBoards` | 200 | Maximum saved billboards |
 | `MaxActive` | 12 | Nearby active billboard limit |
 | `RestrictDomains` | `false` | Enable optional host allowlist |
 | `Domains` | See config | Approved hosts when restricted |
 | `MoveSpeed` | 0.8 m/s | Final positioning speed |
 | `PrecisionMoveSpeed` | 0.08 m/s | Shift movement speed |
+| `RotateSpeed` | 45 degrees/s | Final rotation speed |
+| `PrecisionRotateSpeed` | 4.5 degrees/s | Shift rotation speed |
 | `BaseRenderBias` | 0.035 m | Minimum render-only depth offset |
 | `RenderBiasPerMeter` | 0.0015 | Distance-based depth correction |
 | `MaxRenderBias` | 0.45 m | Maximum render-only depth offset |
@@ -126,3 +131,5 @@ Surface snapping uses world raycasts up to 80 meters; if no surface is hit, the 
 ---
 
 **Hex-Billboards · v1.0.0** — Developed by [JustJason-Dev](https://github.com/JustJason-Dev).
+
+Large billboards can be placed by moving your character between corner selections. Rendering distance is measured to the nearest point on the billboard surface; admin distances still use its center. Game world coordinate and rendering limits still apply.

@@ -20,8 +20,8 @@ RegisterNetEvent('hex-billboards:save',function(b)
  local name=type(b.name)=='string' and b.name:match('^%s*(.-)%s*$') or ''
  if name=='' or #name>120 or name:find('%c') then TriggerClientEvent('hex-billboards:notice',s,'A valid billboard name is required'); return end
  local a,u,v=vector3(b.a.x,b.a.y,b.a.z),vector3(b.u.x,b.u.y,b.u.z),vector3(b.v.x,b.v.y,b.v.z)
- if #u<0.05 or #v<0.05 or #u>Config.MaxSize or #v>Config.MaxSize or math.abs((u.x*v.x+u.y*v.y+u.z*v.z)/(#u*#v))>0.01 then return end
- local ped=GetPlayerPed(s); if ped==0 or #(GetEntityCoords(ped)-a)>100 then return end
+ if #u<0.05 or #v<0.05 or math.abs((u.x*v.x+u.y*v.y+u.z*v.z)/(#u*#v))>0.01 then return end
+ local ped=GetPlayerPed(s); if ped==0 then return end
  local count=0; for _ in pairs(boards) do count=count+1 end
  if count>=Config.MaxBoards then TriggerClientEvent('hex-billboards:notice',s,'Billboard limit reached'); return end
  local id=tostring(os.time())..'-'..tostring(math.random(100000,999999)); while boards[id] do id=id..'x' end

@@ -1,4 +1,4 @@
-Config = { Permission = 'hexbillboards.admin', Distance = 100.0, MinDistance = 5.0, MaxDistance = 500.0, MaxSize = 30.0, MaxBoards = 200, MaxActive = 12, RestrictDomains = false, Domains = {'r2.fivemanage.com','i.imgur.com','media.giphy.com','images.unsplash.com','cdn.discordapp.com','media.discordapp.net'} }
+Config = { Permission = 'hexbillboards.admin', Distance = 100.0, MinDistance = 5.0, MaxDistance = 500.0, MaxBoards = 200, MaxActive = 12, RestrictDomains = false, Domains = {'r2.fivemanage.com','i.imgur.com','media.giphy.com','images.unsplash.com','cdn.discordapp.com','media.discordapp.net'} }
 
 -- Render-only depth bias in meters. Helps prevent wall flicker at distance.
 Config.BaseRenderBias = 0.035
@@ -20,3 +20,7 @@ end
 -- Final positioning speeds in meters per second.
 Config.MoveSpeed = 0.8
 Config.PrecisionMoveSpeed = 0.08
+
+-- Final rotation speeds in degrees per second.
+Config.RotateSpeed = 45.0
+Config.PrecisionRotateSpeed = 4.5
